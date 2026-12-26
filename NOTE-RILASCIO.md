@@ -1,5 +1,14 @@
 # Note di rilascio
 
+## 2.1 — 26/12/2026
+
+- **Temi**: nuovo menu "Tema" in alto. Sette temi (Chiaro, Scuro, Oceano, Bosco, Tramonto, Notte viola, Grafite) più "Automatico", che segue il tema chiaro/scuro del sistema. La scelta viene salvata nel database, quindi la ritrovi anche sul telefono.
+- **Grafici nuovi** (Chart.js):
+  - Panoramica: ciambella "Dove vanno i soldi questo mese", barre impilate per categoria degli ultimi 6 mesi con la linea delle entrate, andamento settimanale della liquidità in banca.
+  - Piano: saldo previsto a fine mese con la linea del fondo emergenza.
+  - Passando sopra un grafico vedi gli importi; ogni categoria ha lo stesso colore in tutti i grafici.
+- Corretto il contrasto delle schede e dei pulsanti in alto con i temi a intestazione scura.
+
 ## 2.0 — 26/12/2026
 - **Funziona da sola**: la web app gira su GitHub Pages e non richiede più Claude.
 - **Database privato su Firebase** (Firestore, regione Milano `europe-west8`). Le regole di sicurezza (`firestore.rules`) permettono di leggere e scrivere solo al tuo account Google.
