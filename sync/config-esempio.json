@@ -1,0 +1,24 @@
+{
+  "giorni_indietro": 90,
+  "firebase": {
+    "attivo": true,
+    "uid": "INCOLLA-QUI-L-ID-UTENTE-DALLA-SCHEDA-CONTI",
+    "chiave_servizio": "C:/budget-sync/chiave-firebase.json"
+  },
+  "file_uscita": "",
+  "enable_banking": {
+    "app_id": "INCOLLA-QUI-L-APPLICATION-ID",
+    "private_key_path": "C:/budget-sync/chiave-enable-banking.pem",
+    "redirect_url": "https://example.com/ritorno",
+    "banca": "BPER Banca",
+    "paese": "IT",
+    "nome_conto": "BPER",
+    "consenso_giorni": 180
+  },
+  "pytr": {
+    "attivo": true,
+    "nome_conto": "Trade Republic",
+    "cartella": "C:/budget-sync/pytr-dati",
+    "comando": ["pytr", "dl_docs", "{cartella}"]
+  }
+}

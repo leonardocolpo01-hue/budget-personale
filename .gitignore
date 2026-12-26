@@ -1,0 +1,11 @@
+# dati personali e segreti: non vanno mai su GitHub
+*.pem
+*.key
+config.json
+chiave-*.json
+*-firebase-adminsdk-*.json
+budget-dati*.json
+budget-backup*.json
+.budget-sync-stato.json
+pytr-dati/
+__pycache__/

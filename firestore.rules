@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Sostituisci TUA-EMAIL con la tua email (nella console è già impostata). Solo l'account Google del proprietario legge e scrive i propri dati
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email == 'TUA-EMAIL@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+  }
+}
