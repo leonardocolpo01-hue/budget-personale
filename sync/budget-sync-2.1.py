@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-budget-sync 2.0 — scarica i movimenti di BPER (Enable Banking, API ufficiale PSD2)
+budget-sync 2.1 — scarica i movimenti di BPER (Enable Banking, API ufficiale PSD2)
 e di Trade Republic (pytr, API non ufficiale) e li scrive direttamente nel tuo database Firebase (Firestore), dove li legge
 la web app "Budget personale". Può anche scrivere un file JSON di copia.
 
 Uso:
-  python budget-sync-2.0.py collega-bper   # una volta, e poi ogni volta che il consenso scade
-  python budget-sync-2.0.py sync           # scarica e scrive su Firebase (e nel JSON, se impostato)
-  python budget-sync-2.0.py stato          # mostra configurazione e scadenza del consenso
+  python budget-sync-2.1.py collega-bper   # una volta, e poi ogni volta che il consenso scade
+  python budget-sync-2.1.py sync           # scarica e scrive su Firebase (e nel JSON, se impostato)
+  python budget-sync-2.1.py stato          # mostra configurazione e scadenza del consenso
+  python budget-sync-2.1.py prova-firebase # controlla che chiave e ID utente funzionino
 
 Requisiti: Python 3.9+, pip install requests pyjwt cryptography firebase-admin
            per Trade Republic anche: pipx install pytr  (poi, una volta: pytr login)
@@ -28,7 +29,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = "2.0"
+VERSION = "2.1"
 HERE = Path(__file__).resolve().parent
 CONFIG = HERE / "config.json"
 STATE = HERE / ".budget-sync-stato.json"   # session_id di Enable Banking e ultima sincronizzazione
@@ -36,6 +37,11 @@ API = "https://api.enablebanking.com"
 
 
 # ---------------------------------------------------------------- utilità
+def here_path(v):
+    p = Path(v).expanduser()
+    return p if p.is_absolute() else HERE / p
+
+
 def die(msg):
     print("ERRORE: " + msg)
     sys.exit(1)
@@ -94,7 +100,7 @@ def iso_date(s):
 def eb_headers(c):
     import jwt  # PyJWT
     eb = c["enable_banking"]
-    key = Path(eb["private_key_path"]).expanduser().read_text()
+    key = here_path(eb["private_key_path"]).read_text()
     now = int(time.time())
     token = jwt.encode({"iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": now, "exp": now + 3600},
                        key, algorithm="RS256", headers={"kid": eb["app_id"]})
@@ -204,7 +210,7 @@ def fetch_tr(c, since):
     if not p.get("attivo", True):
         return [], []
     name = p.get("nome_conto", "Trade Republic")
-    out = Path(p.get("cartella", str(HERE / "pytr-dati"))).expanduser()
+    out = here_path(p.get("cartella", "pytr-dati"))
     out.mkdir(parents=True, exist_ok=True)
     cmd = [x.replace("{cartella}", str(out)) for x in p.get("comando", ["pytr", "dl_docs", "{cartella}"])]
     print("Trade Republic: eseguo " + " ".join(cmd) + "  (può chiederti il codice inviato sul telefono)")
@@ -347,16 +353,47 @@ def merge(existing, new):
     return list(by_id.values()), added, replaced
 
 
+def key_path(fb):
+    """Percorso della chiave: assoluto, oppure relativo alla cartella dello script."""
+    p = Path(fb.get("chiave_servizio", "chiave-firebase.json")).expanduser()
+    return p if p.is_absolute() else HERE / p
+
+
+def fb_client(fb):
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    k = key_path(fb)
+    if not k.exists():
+        die(f"Firebase: non trovo la chiave {k}. Mettila nella cartella dello script o correggi 'chiave_servizio'.")
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.Certificate(str(k)))
+    return firestore.client()
+
+
+def cmd_prova_firebase():
+    c = cfg()
+    fb = c.get("firebase") or {}
+    if not fb.get("uid") or fb["uid"].startswith("INCOLLA"):
+        die("Firebase: incolla in config.json il tuo ID utente (web app, scheda Conti, in fondo).")
+    db = fb_client(fb)
+    base = db.collection("users").document(fb["uid"])
+    s = base.collection("data").document("settings").get()
+    mesi = [d.id[2:] for d in base.collection("months").stream()]
+    if not s.exists and not mesi:
+        print("Firebase: collegamento OK, ma per questo ID non ci sono dati.")
+        print("Controlla di aver copiato l'ID giusto e di aver importato i dati nella web app.")
+        return
+    n = sum(len(d.to_dict().get("tx", [])) for d in base.collection("months").stream())
+    print(f"Firebase: collegamento OK. {n} movimenti in {len(mesi)} mesi" + (f" ({min(mesi)} - {max(mesi)})." if mesi else "."))
+    print("Conti:", ", ".join(sorted((s.to_dict() or {}).get("acc", {}).keys())) or "nessuno")
+
+
 def write_firebase(c, txs, accs):
     fb = c.get("firebase") or {}
     if not fb.get("uid"):
         print("Firebase: manca 'uid' in config.json (lo trovi nella web app, scheda Conti). Salto.")
         return
-    import firebase_admin
-    from firebase_admin import credentials, firestore
-    if not firebase_admin._apps:
-        firebase_admin.initialize_app(credentials.Certificate(str(Path(fb["chiave_servizio"]).expanduser())))
-    db = firestore.client()
+    db = fb_client(fb)
     base = db.collection("users").document(fb["uid"])
     sref = base.collection("data").document("settings")
     snap = sref.get()
@@ -441,7 +478,7 @@ def cmd_stato():
 
 
 if __name__ == "__main__":
-    cmds = {"collega-bper": cmd_collega_bper, "sync": cmd_sync, "stato": cmd_stato}
+    cmds = {"collega-bper": cmd_collega_bper, "sync": cmd_sync, "stato": cmd_stato, "prova-firebase": cmd_prova_firebase}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         sys.exit(0)

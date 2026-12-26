@@ -8,6 +8,9 @@
   - Piano: saldo previsto a fine mese con la linea del fondo emergenza.
   - Passando sopra un grafico vedi gli importi; ogni categoria ha lo stesso colore in tutti i grafici.
 - Corretto il contrasto delle schede e dei pulsanti in alto con i temi a intestazione scura.
+- **Script `budget-sync-2.1.py`**:
+  - nuovo comando `prova-firebase`: controlla che la chiave e l'ID utente funzionino e dice quanti movimenti trova;
+  - i percorsi in `config.json` (chiave Firebase, chiave Enable Banking, cartella pytr) possono essere semplici nomi di file nella cartella dello script.
 
 ## 2.0 — 26/12/2026
 - **Funziona da sola**: la web app gira su GitHub Pages e non richiede più Claude.
