@@ -1,5 +1,15 @@
 # Note di rilascio
 
+## 2.2 — 27/12/2026
+
+- **Versione per telefono**:
+  - Movimenti: ogni movimento è una scheda con descrizione e importo in alto, data e conto sotto, e la categoria da cambiare con un tocco. Niente più tabella da scorrere di lato.
+  - Budget e Conti: ogni riga diventa una scheda con le etichette dei valori.
+  - Piano: ogni voce occupa una riga (mese, importo, elimina) con la descrizione sotto.
+  - Filtri su due colonne, intestazione più compatta, schede di navigazione scorrevoli con quella attiva sempre visibile.
+  - La legenda della ciambella va sotto il grafico.
+- Corretto: il modulo "Aggiungi movimento" restava visibile anche quando doveva essere nascosto.
+
 ## 2.1 — 26/12/2026
 
 - **Temi**: nuovo menu "Tema" in alto. Sette temi (Chiaro, Scuro, Oceano, Bosco, Tramonto, Notte viola, Grafite) più "Automatico", che segue il tema chiaro/scuro del sistema. La scelta viene salvata nel database, quindi la ritrovi anche sul telefono.
