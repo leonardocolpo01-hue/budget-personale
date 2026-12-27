@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-budget-sync 2.1 — scarica i movimenti di BPER (Enable Banking, API ufficiale PSD2)
+budget-sync 2.2 — scarica i movimenti di BPER (Enable Banking, API ufficiale PSD2)
 e di Trade Republic (pytr, API non ufficiale) e li scrive direttamente nel tuo database Firebase (Firestore), dove li legge
 la web app "Budget personale". Può anche scrivere un file JSON di copia.
 
 Uso:
-  python budget-sync-2.1.py collega-bper   # una volta, e poi ogni volta che il consenso scade
-  python budget-sync-2.1.py sync           # scarica e scrive su Firebase (e nel JSON, se impostato)
-  python budget-sync-2.1.py stato          # mostra configurazione e scadenza del consenso
-  python budget-sync-2.1.py prova-firebase # controlla che chiave e ID utente funzionino
+  python budget-sync-2.2.py collega-bper   # una volta, e poi ogni volta che il consenso scade
+  python budget-sync-2.2.py sync           # scarica e scrive su Firebase (e nel JSON, se impostato)
+  python budget-sync-2.2.py stato          # mostra configurazione e scadenza del consenso
+  python budget-sync-2.2.py prova-firebase # controlla che chiave e ID utente funzionino
 
 Requisiti: Python 3.9+, pip install requests pyjwt cryptography firebase-admin
            per Trade Republic anche: pipx install pytr  (poi, una volta: pytr login)
@@ -29,7 +29,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = "2.1"
+VERSION = "2.2"
 HERE = Path(__file__).resolve().parent
 CONFIG = HERE / "config.json"
 STATE = HERE / ".budget-sync-stato.json"   # session_id di Enable Banking e ultima sincronizzazione
@@ -107,9 +107,17 @@ def eb_headers(c):
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
 
-def eb_req(c, method, path, **kw):
+class EBError(Exception):
+    def __init__(self, status, msg):
+        super().__init__(msg)
+        self.status = status
+
+
+def eb_req(c, method, path, soft=False, **kw):
     import requests
     r = requests.request(method, API + path, headers=eb_headers(c), timeout=60, **kw)
+    if r.status_code == 429 or (soft and r.status_code >= 400):
+        raise EBError(r.status_code, r.text[:300])
     if r.status_code >= 400:
         die(f"Enable Banking {method} {path}: {r.status_code} {r.text[:300]}")
     return r.json()
@@ -159,7 +167,34 @@ def fetch_bper(c, since):
     if st.get("valid_until", "")[:10] < dt.date.today().isoformat():
         print("BPER: consenso scaduto, esegui di nuovo collega-bper. Salto.")
         return [], []
+    ore = float(c["enable_banking"].get("ore_tra_letture", 6))
+    last = load_json(STATE, {}).get("bper_ultima_lettura", "")
+    if "--forza" not in sys.argv and last:
+        passate = (dt.datetime.now() - dt.datetime.fromisoformat(last)).total_seconds() / 3600
+        if passate < ore:
+            print(f"BPER: letta {passate:.1f} ore fa. La banca permette poche letture al giorno, "
+                  f"riprovo dopo {ore:g} ore (usa --forza per leggere subito). Salto.")
+            return [], []
     name = c["enable_banking"].get("nome_conto", "BPER")
+    txs, accs = [], []
+    try:
+        txs, accs = _fetch_bper_accounts(c, st, since, name)
+    except EBError as e:
+        if e.status == 429:
+            print("BPER: la banca ha raggiunto il limite di letture di oggi (PSD2: circa 4 al giorno "
+                  "senza di te presente). Riprova domani: Trade Republic e il resto vanno avanti lo stesso.")
+            return [], []
+        print(f"BPER: errore {e.status}, salto per questa volta. {e}")
+        return [], []
+    s2 = load_json(STATE, {})
+    s2["bper_ultima_lettura"] = dt.datetime.now().isoformat(timespec="seconds")
+    save_json(STATE, s2)
+    txs = [t for t in txs if t]
+    print(f"BPER: {len(txs)} movimenti dal {since}.")
+    return txs, accs
+
+
+def _fetch_bper_accounts(c, st, since, name):
     txs, accs = [], []
     for uid in st["accounts"]:
         key = None
@@ -177,8 +212,6 @@ def fetch_bper(c, since):
         if b:
             accs.append({"name": name, "balance": round(b[0], 2), "date": dt.date.today().isoformat(),
                          "kind": "banca", "balance_type": b[1]})
-    txs = [t for t in txs if t]
-    print(f"BPER: {len(txs)} movimenti dal {since}.")
     return txs, accs
 
 
@@ -460,6 +493,7 @@ def cmd_sync():
                         "accounts": list(acc.values()),
                         "transactions": sorted(by_id.values(), key=lambda t: (t["date"], t["account"]))})
         print(f"Copia JSON: {out}")
+    st = load_json(STATE, {})   # ricarico: fetch_bper può aver aggiornato lo stato
     st["ultima_sync"] = dt.date.today().isoformat()
     save_json(STATE, st)
     print("\nFatto. Apri la web app: i movimenti sono già lì.")

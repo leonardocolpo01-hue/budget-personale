@@ -12,6 +12,9 @@
 - Pulsanti **Copia riepilogo** e **Condividi…** (sul telefono apre il menu di condivisione, per esempio verso l'app Claude).
 - Campo **Note** per aggiungere contratto, altri finanziamenti o preferenze: viene salvato.
 - Il riepilogo non contiene IBAN né altri dati dei conti.
+- **Script `budget-sync-2.2.py`**:
+  - se BPER risponde "limite di letture superato" (errore 429, PSD2 permette circa 4 letture al giorno), lo script non si ferma più: salta BPER e sincronizza comunque Trade Republic;
+  - BPER viene letta al massimo ogni 6 ore (si cambia con `"ore_tra_letture"` nella sezione `enable_banking` di `config.json`); `sync --forza` legge subito.
 
 ## 2.2 — 27/12/2026
 
