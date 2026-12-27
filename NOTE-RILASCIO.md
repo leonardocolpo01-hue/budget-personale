@@ -1,5 +1,18 @@
 # Note di rilascio
 
+## 2.3 — 27/12/2026
+
+- **Condividi con la chat che cerca l'auto** (scheda Piano, in fondo): crea un riepilogo pronto da incollare con
+  - liquidità di oggi per conto, welfare e investimenti a parte;
+  - fondo emergenza e quanto resta disponibile oltre il fondo;
+  - stipendio, entrate e spese medie degli ultimi 3 mesi, margine mensile;
+  - entrate e uscite già previste (rate, tasse, tredicesima);
+  - liquidità prevista a fine mese per i prossimi 6 mesi;
+  - ipotesi auto: anticipo massimo senza toccare il fondo, rata e interessi (oppure l'anticipo possibile mese per mese se non hai scelto il mese).
+- Pulsanti **Copia riepilogo** e **Condividi…** (sul telefono apre il menu di condivisione, per esempio verso l'app Claude).
+- Campo **Note** per aggiungere contratto, altri finanziamenti o preferenze: viene salvato.
+- Il riepilogo non contiene IBAN né altri dati dei conti.
+
 ## 2.2 — 27/12/2026
 
 - **Versione per telefono**:

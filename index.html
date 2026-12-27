@@ -42,7 +42,7 @@ body.out main,body.out nav,body.out #logout{display:none}body:not(.out) #gate{di
 </style>
 <header><div class="wrap">
 <h1>Budget personale</h1>
-<div id="status">Caricamento…</div><div class="mut" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Versione 2.2 <span id="who"></span><label style="display:flex;gap:6px;align-items:center">Tema <select id="tema" style="min-height:32px;padding:0 8px;font-size:13px"></select></label><button id="logout" style="min-height:32px;padding:0 10px;font-size:13px">Esci</button></div>
+<div id="status">Caricamento…</div><div class="mut" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Versione 2.3 <span id="who"></span><label style="display:flex;gap:6px;align-items:center">Tema <select id="tema" style="min-height:32px;padding:0 8px;font-size:13px"></select></label><button id="logout" style="min-height:32px;padding:0 10px;font-size:13px">Esci</button></div>
 <nav id="nav">
 <a href="#panoramica">Panoramica</a><a href="#movimenti">Movimenti</a><a href="#budget">Budget</a><a href="#risparmio">Dove risparmiare</a><a href="#piano">Piano</a><a href="#conti">Conti</a><a href="#importa">Importa</a>
 </nav></div></header>
@@ -150,6 +150,11 @@ td select{min-height:36px;padding:2px 6px;font-size:14px;max-width:12em}
 <label>Durata (mesi)<input id="au-n" type="number" step="12"></label>
 </div>
 <div class="kpis" id="au-kpis"></div>
+<h3 style="margin-top:24px">Condividi con la chat che cerca l'auto</h3>
+<p class="mut">Un riepilogo da incollare nella chat delle auto: liquidità, fondo emergenza, spese, impegni dei prossimi mesi, anticipo e rata sostenibili. Non contiene IBAN né dati dei conti.</p>
+<label class="mut" style="display:grid;gap:4px;font-size:14px">Note da aggiungere (contratto, altri finanziamenti, preferenze)<textarea id="sh-note" rows="2" placeholder="Es. contratto a tempo indeterminato, nessun altro finanziamento in corso, cerco un'auto usata entro 100 km"></textarea></label>
+<div class="tools" style="margin-top:10px"><button id="sh-copy" class="pri">Copia riepilogo</button><button id="sh-share">Condividi…</button><span id="sh-msg" class="mut" role="status" style="align-self:center"></span></div>
+<textarea id="sh-text" rows="14" readonly style="width:100%;font-size:14px;line-height:1.45" aria-label="Riepilogo da condividere"></textarea>
 </section>
 
 <section data-v="conti">
@@ -361,7 +366,29 @@ function rPl(){const P=S.set.plan,ms=[0,1,2,3,4,5,6].map(k=>addM(cur(),k));
  $("pl-rows").innerHTML=row("Saldo iniziale",r=>r.start)+row("Stipendio",r=>r.st)+row("Spese da budget",r=>r.sp)+row("Voci straordinarie",r=>r.it)+(A.m?row("Auto (anticipo e rate)",r=>r.car):"")+row("Saldo fine mese",r=>r.end,1)+row("Oltre il fondo emergenza",r=>r.end-fondo);
  chartPlan(F,fondo);const e=F[F.length-1];$("pl-title").textContent=`Tra 6 mesi avrai circa ${eur(e.end)}, ${eur(e.end-fondo)} oltre il fondo emergenza`;
  const fin=A.p-A.ant,tot=A.r*A.n-fin,risp=(+P.stip||0)-budTot();
- $("au-kpis").innerHTML=A.m?`<div class="kpi"><span class="mut">Anticipo possibile</span><b>${eur(A.ant)}</b></div><div class="kpi"><span class="mut">Da finanziare</span><b>${eur(fin)}</b></div><div class="kpi"><span class="mut">Rata</span><b>${eur(A.r,2)}</b><span class="mut">${risp>0?Math.round(A.r/risp*100)+"% del risparmio mensile":"risparmio mensile non positivo"}</span></div><div class="kpi"><span class="mut">Interessi totali</span><b>${eur(tot)}</b></div>`:'<p class="mut">Scegli il mese di acquisto per vedere anticipo e rata.</p>'}
+ $("au-kpis").innerHTML=A.m?`<div class="kpi"><span class="mut">Anticipo possibile</span><b>${eur(A.ant)}</b></div><div class="kpi"><span class="mut">Da finanziare</span><b>${eur(fin)}</b></div><div class="kpi"><span class="mut">Rata</span><b>${eur(A.r,2)}</b><span class="mut">${risp>0?Math.round(A.r/risp*100)+"% del risparmio mensile":"risparmio mensile non positivo"}</span></div><div class="kpi"><span class="mut">Interessi totali</span><b>${eur(tot)}</b></div>`:'<p class="mut">Scegli il mese di acquisto per vedere anticipo e rata.</p>';rSh()}
+function shareText(){const P=S.set.plan,A=P.auto||{},bt=budTot(),fondo=bt*P.fondo,L=liq(),m=cur();
+ const ms3=last3(),spe=ms3.map(x=>spendAll(x,1)),speT=ms3.map(x=>spendAll(x)),ent=ms3.map(x=>inc(x)),avgS=spe.reduce((a,b)=>a+b,0)/3,avgE=ent.reduce((a,b)=>a+b,0)/3;
+ const sv={m:A.m,ant:A.ant,r:A.r};A.m="";A.ant=0;A.r=0;const F0=forecast();Object.assign(A,sv);const F=forecast();
+ const marg=(+P.stip||0)-bt,fin=Math.max(0,(A.p||0)-(A.ant||0)),it=P.items.filter(i=>i.m>=m).sort((a,b)=>a.m<b.m?-1:1);
+ const banks=accs().filter(a=>S.set.acc[a].kind!=="welfare"&&Math.abs(bal(a))>=0.5);
+ const r=v=>eur(v),L2=[];
+ L2.push(`RIEPILOGO FINANZIARIO PER LA RICERCA DELL'AUTO (aggiornato al ${today().split("-").reverse().join("/")})`,"");
+ L2.push("ENTRATE",`- Stipendio netto mensile: circa ${r(+P.stip||0)}`,`- Entrate medie ultimi 3 mesi (${ms3.map(mlong).reverse().join(", ")}): ${r(avgE)} al mese`);
+ if(($("sh-note").value||"").trim())L2.push(`- Note: ${$("sh-note").value.trim()}`);
+ L2.push("","LIQUIDITÀ OGGI",`- Totale in banca: ${r(L)}`+(banks.length>1?` (${banks.map(a=>a+" "+r(bal(a))).join(", ")})`:""));
+ if(wel())L2.push(`- Welfare aziendale (buoni pasto, Pluxee), non usabile per l'auto: ${r(wel())}`);
+ if(+S.set.inv)L2.push(`- Investimenti (stima, non da liquidare): ${r(+S.set.inv)}`);
+ L2.push(`- Fondo emergenza da tenere da parte: ${r(fondo)} (${P.fondo} mesi di spese da budget)`,`- Disponibile oggi oltre il fondo: ${r(L-fondo)}`);
+ L2.push("","SPESE",`- Budget mensile delle spese ordinarie: ${r(bt)}`,`- Spese ordinarie medie ultimi 3 mesi: ${r(avgS)} al mese`,`- Spese totali medie ultimi 3 mesi (con acquisti importanti e imprevisti): ${r(speT.reduce((a,b)=>a+b,0)/3)} al mese`,`- Margine mensile (stipendio − budget): ${r(marg)}`);
+ if(it.length)L2.push("","ENTRATE E USCITE GIÀ PREVISTE",...it.map(i=>`- ${mlong(i.m)}: ${i.t} ${(+i.v>0?"+":"")+r(+i.v)}`));
+ L2.push("","LIQUIDITÀ PREVISTA A FINE MESE (senza auto)",...F0.slice(1).map(x=>`- ${mlong(x.mm)}: ${r(x.end)} (oltre il fondo: ${r(x.end-fondo)})`));
+ L2.push("","IPOTESI AUTO IMPOSTATA NELL'APP",`- Prezzo: ${r(A.p||0)}`+(A.m?`, mese di acquisto: ${mlong(A.m)}`:", mese di acquisto non scelto"));
+ if(A.m){L2.push(`- Anticipo massimo senza intaccare il fondo: ${r(A.ant||0)}`,`- Da finanziare: ${r(fin)} a TAN ${A.t}% per ${A.n} mesi → rata circa ${eur(A.r||0,2)}`+(marg>0?` (${Math.round((A.r||0)/marg*100)}% del margine mensile)`:""),`- Interessi totali stimati: ${r((A.r||0)*A.n-fin)}`)}
+ else{const best=F0.slice(1).map(x=>({mm:x.mm,a:Math.max(0,x.start+x.st+x.sp+x.it-fondo)}));L2.push(...best.map(b=>`- Anticipo massimo se compri a ${mlong(b.mm)}: ${r(b.a)}`))}
+ L2.push("","COSA MI SERVE","Con questi dati aiutami a capire quali offerte di auto usate con finanziamento posso permettermi: anticipo massimo, rata sostenibile senza scendere sotto il fondo emergenza, durata e TAN/TAEG ragionevoli, e quale offerta conviene di più considerando il costo totale.");
+ return L2.join("\n")}
+function rSh(){if(!$("sh-text"))return;if(document.activeElement!==$("sh-note"))$("sh-note").value=S.set.share?.note||"";$("sh-text").value=shareText()}
 function rC(){$("c-uid").textContent=user?user.uid:"";$("c-rows").innerHTML=accs().map(a=>{const A=S.set.acc[a];return`<tr data-a="${esc(a)}"><td><b>${esc(a)}</b></td><td>${A.kind==="welfare"?"Welfare":"Banca"}</td><td class="num"><input data-f="base" type="number" step="0.01" value="${A.base}" style="width:7.5em" aria-label="Saldo di riferimento"></td><td><input data-f="date" type="date" value="${A.date}" aria-label="Data di riferimento"></td><td class="num"><b>${eur(bal(a),2)}</b></td><td><span style="display:flex;gap:6px;flex-wrap:wrap"><input data-f="sv" type="number" step="0.01" placeholder="Saldo" style="width:7em" aria-label="Saldo estratto"><input data-f="sd" type="date" aria-label="Data estratto"><span class="chk mut"></span></span></td></tr>`}).join("");
  $("c-inv").value=S.set.inv;
  $("c-kpis").innerHTML=`<div class="kpi"><span class="mut">Liquidità in banca</span><b>${eur(liq())}</b></div><div class="kpi"><span class="mut">Welfare</span><b>${eur(wel())}</b></div><div class="kpi"><span class="mut">Patrimonio con investimenti</span><b>${eur(liq()+wel()+(+S.set.inv||0))}</b></div>`}
@@ -405,7 +432,7 @@ $("i-prev").addEventListener("click",e=>{if(e.target.id==="i-no"){pending=null;$
  if(P.accInfo)for(const a of P.accInfo){const name=a.name||a.account;if(!name)continue;const A=S.set.acc[name]||(S.set.acc[name]={base:0,date:"",kind:a.kind||"banca"});if(a.balance!=null&&a.date){A.base=+a.balance;A.date=parseDate(a.date)}if(a.kind)A.kind=a.kind}
  for(const t of S.tx)if(!S.set.acc[t.a])S.set.acc[t.a]={base:0,date:"2000-01-01",kind:"banca"};
  save([...months]);saveSet();$("i-prev").innerHTML=`<p class="pos">Importati ${P.add.length} movimenti.</p>`;$("status").textContent=S.tx.length+" movimenti"});
-const backup=()=>JSON.stringify({kind:"backup",version:"2.2",exported:today(),settings:S.set,transactions:S.tx.map(t=>({id:t.id,date:t.d,account:t.a,description:t.t,category:t.c,amount:t.v,note:t.n,source:t.src}))},null,1);
+const backup=()=>JSON.stringify({kind:"backup",version:"2.3",exported:today(),settings:S.set,transactions:S.tx.map(t=>({id:t.id,date:t.d,account:t.a,description:t.t,category:t.c,amount:t.v,note:t.n,source:t.src}))},null,1);
 $("i-exp").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([backup()],{type:"application/json"}));a.download="budget-backup-"+today()+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 $("i-copy").addEventListener("click",async()=>{$("i-out").hidden=false;$("i-out").value=backup();try{await navigator.clipboard.writeText(backup());$("i-copy").textContent="Copiato"}catch(e){$("i-out").select()}});
 $("i-rsave").addEventListener("click",()=>{S.set.rules=$("i-rules").value;saveSet();$("i-rsave").textContent="Salvate"});
@@ -425,6 +452,11 @@ $("pl-fondo").addEventListener("change",e=>{S.set.plan.fondo=+e.target.value||0;
 $("pl-add").addEventListener("click",()=>{S.set.plan.items.push({m:addM(cur(),1),t:"Nuova voce",v:0});saveSet();rPl()});
 $("pl-items").addEventListener("change",e=>{const n=+e.target.closest(".item").dataset.n,f=e.target.dataset.f;S.set.plan.items[n][f]=f==="v"?+e.target.value||0:e.target.value;saveSet();rPl()});
 $("pl-items").addEventListener("click",e=>{if(!e.target.classList.contains("del"))return;S.set.plan.items.splice(+e.target.closest(".item").dataset.n,1);saveSet();rPl()});
+$("sh-note").addEventListener("input",e=>{S.set.share={...(S.set.share||{}),note:e.target.value};$("sh-text").value=shareText()});
+$("sh-note").addEventListener("change",()=>saveSet());
+const shMsg=t=>{$("sh-msg").textContent=t;setTimeout(()=>$("sh-msg").textContent="",3000)};
+$("sh-copy").addEventListener("click",async()=>{const t=shareText();try{await navigator.clipboard.writeText(t);shMsg("Copiato: incollalo nella chat delle auto")}catch{$("sh-text").select();document.execCommand("copy");shMsg("Copiato")}});
+$("sh-share").addEventListener("click",async()=>{const t=shareText();if(navigator.share){try{await navigator.share({title:"Riepilogo per la ricerca auto",text:t})}catch{}}else{try{await navigator.clipboard.writeText(t);shMsg("Condivisione non disponibile qui: testo copiato")}catch{shMsg("Copia il testo qui sotto")}}});
 [["au-p","p"],["au-t","t"],["au-n","n"],["au-m","m"]].forEach(([id,k])=>$(id).addEventListener("change",e=>{S.set.plan.auto[k]=k==="m"?e.target.value:+e.target.value||0;saveSet();rPl()}));
 $("c-rows").addEventListener("change",e=>{const tr=e.target.closest("tr"),a=tr.dataset.a,A=S.set.acc[a],f=e.target.dataset.f;
  if(f==="base"||f==="date"){A[f]=f==="base"?+e.target.value||0:e.target.value;saveSet();rC();return}
